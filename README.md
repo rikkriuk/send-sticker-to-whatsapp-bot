@@ -4,7 +4,7 @@ Bot untuk mengirim stiker Telegram ke WhatsApp secara otomatis.
 
 ## 📋 Requirements
 
-- Node.js >= 18
+- Node.js >= 20
 - Python3 & pip3
 - ffmpeg
 

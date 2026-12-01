@@ -25,7 +25,7 @@
   },
   "dependencies": {
     "@imgly/background-removal-node": "^1.4.5",
-    "@whiskeysockets/baileys": "^7.0.0-rc13",
+    "@whiskeysockets/baileys": "7.0.0-rc14",
     "axios": "^1.8.3",
     "dotenv": "^16.4.7",
     "ffmpeg-static": "^5.2.0",

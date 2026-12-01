@@ -289,7 +289,7 @@
   dependencies:
     "@types/webidl-conversions" "*"
 
-"@whiskeysockets/baileys@^7.0.0-rc13":
+"@whiskeysockets/baileys@7.0.0-rc14":
   version "7.0.0-rc14"
   resolved "https://registry.yarnpkg.com/@whiskeysockets/baileys/-/baileys-7.0.0-rc14.tgz#dcedc871563833a7affe1190736dc8502521eb40"
   integrity sha512-WK+X8ju8TPGxvWIsP8hrY6JB6FltYuFe+vsqKfjOYX25JObij9qLf2c3ZGdl1Q+vhFwbnT+AZmWAB5pTvzmSiQ==

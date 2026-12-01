@@ -49,6 +49,7 @@ const connectToWhatsApp = async () => {
     const { connection, lastDisconnect, qr } = update;
 
     if (qr) {
+      console.log("📱 Scan this QR code from WhatsApp > Linked devices:");
       qrcode.generate(qr, { small: true });
     }
 
@@ -58,11 +59,15 @@ const connectToWhatsApp = async () => {
     }
 
     if (connection === "close") {
-      const shouldReconnect =
-        (lastDisconnect?.error as Boom)?.output?.statusCode !==
-        DisconnectReason.loggedOut;
+      const disconnectError = lastDisconnect?.error as Boom | undefined;
+      const statusCode = disconnectError?.output?.statusCode;
+      const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
 
-      console.log("❌ Disconnected. Reconnecting:", shouldReconnect);
+      console.log(
+        `❌ Disconnected. Status: ${statusCode ?? "unknown"}. ` +
+          `Reason: ${disconnectError?.message ?? "unknown"}. ` +
+          `Reconnecting: ${shouldReconnect}`
+      );
 
       if (shouldReconnect) {
         await connectToWhatsApp();
