@@ -1,7 +1,7 @@
 import makeWASocket, {
   useMultiFileAuthState,
   DisconnectReason,
-  fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
 } from "@whiskeysockets/baileys";
 import { downloadContentFromMessage, proto } from "@whiskeysockets/baileys";
 import { addStickerMetadata, makeBackgroundTransparent } from "../helpers/stickerExif";
@@ -14,6 +14,9 @@ import { getBusinessQris } from "../services/businessConfigService";
 import { STICKER_PACK_NAME } from "../constants/businessConfig";
 
 let sock: ReturnType<typeof makeWASocket>;
+let reconnectTimeout: ReturnType<typeof setTimeout> | undefined;
+
+const RECONNECT_DELAY_MS = 5000;
 
 const getMessageText = (message: proto.IMessage | null | undefined): string => {
   let currentMessage: any = message;
@@ -35,7 +38,12 @@ const getMessageText = (message: proto.IMessage | null | undefined): string => {
 
 const connectToWhatsApp = async () => {
   const { state, saveCreds } = await useMultiFileAuthState("auth_info_baileys");
-  const { version } = await fetchLatestBaileysVersion();
+  const { version, isLatest, error } = await fetchLatestWaWebVersion();
+  if (error || !isLatest) {
+    const reason = error instanceof Error ? error.message : "Unknown fetch error";
+    throw new Error(`Could not fetch the current WhatsApp Web version: ${reason}`);
+  }
+  console.log(`Using WhatsApp Web version ${version.join(".")}.`);
 
   sock = makeWASocket({
     version,
@@ -70,7 +78,7 @@ const connectToWhatsApp = async () => {
       );
 
       if (shouldReconnect) {
-        await connectToWhatsApp();
+        scheduleReconnect();
       }
     }
   });
@@ -196,7 +204,22 @@ const connectToWhatsApp = async () => {
   });
 };
 
-connectToWhatsApp();
+const scheduleReconnect = () => {
+  if (reconnectTimeout) return;
+
+  reconnectTimeout = setTimeout(() => {
+    reconnectTimeout = undefined;
+    void connectToWhatsApp().catch((error) => {
+      console.error("Failed to initialize WhatsApp connection:", error);
+      scheduleReconnect();
+    });
+  }, RECONNECT_DELAY_MS);
+};
+
+void connectToWhatsApp().catch((error) => {
+  console.error("Failed to initialize WhatsApp connection:", error);
+  scheduleReconnect();
+});
 
 export { sock as client };
 export { whatsappEmitter };
