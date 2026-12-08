@@ -977,6 +977,18 @@ export const handleSelectUser = async (ctx: Context, action: string, page: numbe
    };
 
    if (ctx.callbackQuery) {
+      const currentMessage =
+         "message" in ctx.callbackQuery ? ctx.callbackQuery.message : undefined;
+      if (
+         currentMessage &&
+         "text" in currentMessage &&
+         currentMessage.text === message &&
+         JSON.stringify(currentMessage.reply_markup?.inline_keyboard) === JSON.stringify(keyboard)
+      ) {
+         await ctx.answerCbQuery();
+         return;
+      }
+
       await ctx.editMessageText(message, opts);
       await ctx.answerCbQuery();
    } else {
