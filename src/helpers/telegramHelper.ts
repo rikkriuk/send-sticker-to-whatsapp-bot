@@ -1414,17 +1414,46 @@ export const handleExecuteAction = async (ctx: Context) => {
 export const handleBroadcast = async (ctx: Context) => {
    if (!ctx.message || !isTextMessage(ctx.message)) return;
 
-   const text = ctx.message.text.replace("/broadcast", "").trim();
-   if (!text) {
+   const text = ctx.message.text.replace(/^\/broadcast(?:@\w+)?/i, "").trim();
+   const repliedPhoto = (ctx.message as any)?.reply_to_message?.photo as Array<{ file_id: string }> | undefined;
+   const photoFileId = repliedPhoto?.length ? repliedPhoto[repliedPhoto.length - 1].file_id : undefined;
+
+   if (!text && !photoFileId) {
       ctx.reply(t(ctx, "broadcastFormat"), { parse_mode: "Markdown" });
       return;
    }
 
    await ctx.reply(t(ctx, "broadcastStarted"));
 
-   runBroadcast(ctx, text).catch((err) => {
+   runBroadcast(ctx, text, photoFileId).catch((err) => {
       console.error("Broadcast error:", err);
    });
+};
+
+export const handleBroadcastPhoto = async (ctx: Context): Promise<boolean> => {
+   if (!ctx.message || !("photo" in ctx.message)) return false;
+   const caption = "caption" in ctx.message ? ctx.message.caption : undefined;
+   if (!caption) return false;
+
+   const match = caption.trim().match(/^\/broadcast(?:@\w+)?(?:\s+([\s\S]*))?$/i);
+   if (!match) return false;
+
+   const user = await getUser(ctx.chat?.id);
+   if (user?.role !== ROLES.ADMIN) {
+      await ctx.reply(t(ctx, "inValidCommand"), { parse_mode: "Markdown" });
+      return true;
+   }
+
+   const photo = ctx.message.photo[ctx.message.photo.length - 1];
+   const text = (match[1] ?? "").trim();
+
+   await ctx.reply(t(ctx, "broadcastStarted"));
+
+   runBroadcast(ctx, text, photo.file_id).catch((err) => {
+      console.error("Broadcast photo error:", err);
+   });
+
+   return true;
 };
 
 export const handleInvite = async (ctx: Context) => {
@@ -1547,7 +1576,7 @@ export const handleAIToggle = async (ctx: Context) => {
    }
 };
 
-const runBroadcast = async (ctx: Context, text: string) => {
+const runBroadcast = async (ctx: Context, text: string, photoFileId?: string) => {
    const users = await getAllUsers();
    let success = 0;
    let failed = 0;
@@ -1560,7 +1589,12 @@ const runBroadcast = async (ctx: Context, text: string) => {
 
       const results = await Promise.allSettled(
          batch.map(user =>
-            ctx.telegram.sendMessage(user.telegramId, text, { parse_mode: "Markdown" })
+            photoFileId
+               ? ctx.telegram.sendPhoto(user.telegramId, photoFileId, {
+                  ...(text ? { caption: text } : {}),
+                  parse_mode: "Markdown",
+               })
+               : ctx.telegram.sendMessage(user.telegramId, text, { parse_mode: "Markdown" })
          )
       );
 

@@ -17,6 +17,7 @@ import {
    handleExecuteAction,
    handleDeleteCommand,
    handleBroadcast,
+   handleBroadcastPhoto,
    handleInvite,
    handleLeaderboard,
    handleAISettings,
@@ -82,7 +83,10 @@ bot.action(/^ai_toggle_(telegram|wa)$/, adminOnly, (ctx) => handleAIToggle(ctx))
 
 bot.hears("hi", (ctx) => hears(ctx));
 bot.on("text", (ctx) => handleTextMessage(ctx));
-bot.on("photo", (ctx) => handleQrisPhoto(ctx));
+bot.on("photo", async (ctx) => {
+   if (await handleBroadcastPhoto(ctx)) return;
+   await handleQrisPhoto(ctx);
+});
 bot.on("sticker", (ctx) => handleStickerMessage(ctx));
 bot.on("video", (ctx) => handleVideoMessage(ctx));
 bot.on("animation", (ctx) => handleVideoMessage(ctx));
