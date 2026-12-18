@@ -87,15 +87,18 @@ const runFfmpeg = (input: string, frameRate: number, output: string, options: st
    });
 };
 
-const extractAudioToOggOpus = async (input: string, output: string): Promise<boolean> => {
+const extractAudioToM4a = async (input: string, output: string): Promise<boolean> => {
    return staticProcessingQueue.add(async (): Promise<boolean> => {
       for (const bitrate of SOUND_BITRATES) {
          const options = [
             "-vn",
-            "-c:a", "libopus",
+            "-c:a", "aac",
             "-b:a", bitrate,
             "-ac", "1",
-            "-ar", "48000",
+            "-ar", "44100",
+            "-af", "aresample=async=1",
+            "-movflags", "+faststart",
+            "-f", "mp4",
             "-t", "00:00:30",
          ];
 
@@ -115,7 +118,7 @@ const extractAudioToOggOpus = async (input: string, output: string): Promise<boo
 
          if (fs.existsSync(output)) {
             const size = fs.statSync(output).size;
-            console.log(`[sound] Ogg Opus size b=${bitrate}: ${size} bytes`);
+            console.log(`[sound] M4A AAC size b=${bitrate}: ${size} bytes`);
             if (size > 0 && size <= MAX_SOUND_SIZE) {
                return true;
             }
@@ -133,5 +136,5 @@ const extractAudioToOggOpus = async (input: string, output: string): Promise<boo
 
 export {
    convertToWebp,
-   extractAudioToOggOpus,
+   extractAudioToM4a,
 }

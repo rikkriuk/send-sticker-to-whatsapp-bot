@@ -6,7 +6,7 @@ import makeWASocket, {
 import { downloadContentFromMessage, proto } from "@whiskeysockets/baileys";
 import { addStickerMetadata, makeBackgroundTransparent } from "../helpers/stickerExif";
 import { checkBufferNsfw, checkVideoNsfw } from "../helpers/nsfwCheck";
-import { convertToWebp, extractAudioToOggOpus } from "../helpers/compress";
+import { convertToWebp, extractAudioToM4a } from "../helpers/compress";
 import { deleteFile } from "../helpers/fileHelper";
 import fs from "fs";
 import qrcode from "qrcode-terminal";
@@ -249,7 +249,7 @@ const connectToWhatsApp = async () => {
           const id = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
           const videoPath = `/tmp/wa_vid_${id}.mp4`;
           const webpPath = `/tmp/wa_vid_${id}.webp`;
-          const oggPath = `/tmp/wa_vid_${id}.ogg`;
+          const soundPath = `/tmp/wa_vid_${id}.m4a`;
 
           try {
             const stream = await downloadContentFromMessage(videoMsg, "video");
@@ -267,10 +267,10 @@ const connectToWhatsApp = async () => {
             }
 
             await convertToWebp(videoPath, 30, webpPath, true);
-            const hasSound = await extractAudioToOggOpus(videoPath, oggPath);
+            const hasSound = await extractAudioToM4a(videoPath, soundPath);
             const webpBuffer = await fs.promises.readFile(webpPath);
-            const soundBuffer = hasSound && fs.existsSync(oggPath)
-              ? await fs.promises.readFile(oggPath)
+            const soundBuffer = hasSound && fs.existsSync(soundPath)
+              ? await fs.promises.readFile(soundPath)
               : undefined;
 
             const hasPremiumAccess = stickerUser
@@ -292,7 +292,7 @@ const connectToWhatsApp = async () => {
           } finally {
             deleteFile(videoPath);
             deleteFile(webpPath);
-            deleteFile(oggPath);
+            deleteFile(soundPath);
           }
           continue;
         }

@@ -8,7 +8,7 @@ import { execFile } from "child_process";
 import path from "path";
 import { promisify } from "util";
 import { getUserQueue } from "../helpers/queque";
-import { convertToWebp, extractAudioToOggOpus } from "../helpers/compress";
+import { convertToWebp, extractAudioToM4a } from "../helpers/compress";
 import {
    checkFramesDirNsfw,
    checkImageNsfw,
@@ -38,7 +38,7 @@ const pruneCache = () => {
 pruneCache();
 
 const getCachePath = (fileUniqueId: string) => `${CACHE_DIR}/${fileUniqueId}.webp`;
-const getSoundCachePath = (fileUniqueId: string) => `${CACHE_DIR}/${fileUniqueId}.ogg`;
+const getSoundCachePath = (fileUniqueId: string) => `${CACHE_DIR}/${fileUniqueId}.m4a`;
 
 const resolveTgsScriptPath = (): string => {
    const primary = path.join(__dirname, "../scripts/tgs2frames.py");
@@ -251,7 +251,7 @@ export const downloadVideoFile = async (mediaData: MediaData, ctx: any) => {
    const { user, fileUrl, fileName, downloadPath, fileUniqueId } = mediaData;
    const videoPath = `${downloadPath}/${fileName}.mp4`;
    const webpPath = `${downloadPath}/${fileName}.webp`;
-   const oggPath = `${downloadPath}/${fileName}.ogg`;
+   const soundPath = `${downloadPath}/${fileName}.m4a`;
 
    try {
       const writer = fs.createWriteStream(videoPath);
@@ -275,12 +275,12 @@ export const downloadVideoFile = async (mediaData: MediaData, ctx: any) => {
       }
 
       await convertToWebp(videoPath, 30, webpPath, true);
-      const hasSound = await extractAudioToOggOpus(videoPath, oggPath);
+      const hasSound = await extractAudioToM4a(videoPath, soundPath);
 
       if (fileUniqueId) {
          fs.copyFileSync(webpPath, getCachePath(fileUniqueId));
-         if (hasSound && fs.existsSync(oggPath)) {
-            fs.copyFileSync(oggPath, getSoundCachePath(fileUniqueId));
+         if (hasSound && fs.existsSync(soundPath)) {
+            fs.copyFileSync(soundPath, getSoundCachePath(fileUniqueId));
          }
       }
 
@@ -289,7 +289,7 @@ export const downloadVideoFile = async (mediaData: MediaData, ctx: any) => {
             filePath: webpPath,
             mimeType: "image/webp",
             user,
-            ...(hasSound ? { soundPath: oggPath } : {}),
+            ...(hasSound ? { soundPath } : {}),
          },
          ctx
       );
@@ -299,6 +299,6 @@ export const downloadVideoFile = async (mediaData: MediaData, ctx: any) => {
    } finally {
       deleteFile(videoPath);
       deleteFile(webpPath);
-      deleteFile(oggPath);
+      deleteFile(soundPath);
    }
 };
