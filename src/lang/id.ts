@@ -159,6 +159,7 @@ const id = {
   qrisUnavailable: "QRIS bisnis belum tersedia. Daftarkan gambar melalui Telegram dengan /setqris.",
   chatNotFound: "_Chat tidak tersedia._",
   success: "_Stiker berhasil dikirim!_",
+  nsfwBlocked: "🚫 _Stiker ditolak karena terdeteksi mengandung konten tidak pantas._",
   downloadFailed: "_Gagal mengunduh file._",
   stickerDeliveryTitle: "🎁 *Stiker dari Telegram*",
   sender: "👤 *Pengirim:*",

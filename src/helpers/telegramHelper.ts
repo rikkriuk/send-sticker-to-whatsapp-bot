@@ -38,6 +38,7 @@ import { isValidWhatsAppNumber, looksLikePhoneNumber } from "./phoneValidate";
 import { escapeMarkdown } from "./markdownHelper";
 import { getFileUrl } from "./fileHelper";
 import { downloadFile } from "../services/stickerService";
+import { isBlockedSticker, NsfwStickerError } from "./nsfwCheck";
 import fs from "fs";
 import { formattedDate } from "./formattedDate";
 import whatsappEmitter from "../events/eventEmitter";
@@ -710,6 +711,11 @@ export const handleStickerMessage = async (ctx: Context) => {
       return;
    }
 
+   if (fileUniqueId && isBlockedSticker(fileUniqueId)) {
+      ctx.reply(t(ctx, "nsfwBlocked"), { parse_mode: "Markdown" });
+      return;
+   }
+
    const isPremium = await checkAndResetPremium(user);
 
    const replyStickerLimit = (ctx: Context) => {
@@ -786,7 +792,11 @@ const processSticker = async (ctx: Context, user: any, fileId: string, fileUniqu
          await decrementStickerLimit(user._id, user.role, limitCost);
       }
    } catch (error) {
-      ctx.reply(t(ctx, "failed"), { parse_mode: "Markdown" });
+      if (error instanceof NsfwStickerError) {
+         ctx.reply(t(ctx, "nsfwBlocked"), { parse_mode: "Markdown" });
+      } else {
+         ctx.reply(t(ctx, "failed"), { parse_mode: "Markdown" });
+      }
       throw error;
    } finally {
       if (user.role !== ROLES.ADMIN) {

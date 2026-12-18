@@ -5,6 +5,7 @@ import makeWASocket, {
 } from "@whiskeysockets/baileys";
 import { downloadContentFromMessage, proto } from "@whiskeysockets/baileys";
 import { addStickerMetadata, makeBackgroundTransparent } from "../helpers/stickerExif";
+import { checkBufferNsfw } from "../helpers/nsfwCheck";
 import qrcode from "qrcode-terminal";
 import whatsappEmitter from "../events/eventEmitter";
 import { Boom } from "@hapi/boom";
@@ -146,6 +147,15 @@ const connectToWhatsApp = async () => {
               chunks.push(Buffer.from(chunk));
             }
             let buffer: Buffer = Buffer.concat(chunks);
+
+            const nsfwResult = await checkBufferNsfw(buffer, "jpg");
+            if (nsfwResult.isNsfw) {
+              console.warn(`NSFW WhatsApp sticker blocked from ${resolvedJid}: ${nsfwResult.label}`);
+              await sock.sendMessage(resolvedJid, {
+                text: "🚫 Stiker mengandung konten tidak pantas dan tidak dapat diproses.",
+              });
+              continue;
+            }
 
             if (trimmed === ".sticker-t") {
               try {

@@ -10,7 +10,7 @@ if ! command -v pip3 &> /dev/null; then
 fi
 
 echo "🐍 Installing Python dependencies..."
-pip3 install lottie==0.6.11 cairosvg Pillow rembg
+pip3 install lottie==0.6.11 cairosvg Pillow rembg nudenet
 
 echo "🔨 Building project..."
 npm run build

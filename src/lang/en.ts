@@ -155,6 +155,7 @@ const en = {
   qrisUnavailable: "Business QRIS is not available yet. Register an image through Telegram with /setqris.",
   chatNotFound: "_Chat not available._",
   success: "_Sticker sent successfully!_",
+  nsfwBlocked: "🚫 _Sticker rejected because it was detected as containing inappropriate content._",
   downloadFailed: "_Failed to download the file._",
   stickerDeliveryTitle: "🎁 *Sticker from Telegram*",
   sender: "👤 *Sender:*",

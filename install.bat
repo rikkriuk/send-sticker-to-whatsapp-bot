@@ -11,7 +11,7 @@ if errorlevel 1 (
 )
 
 echo Installing Python dependencies...
-pip install lottie==0.6.11 cairosvg Pillow rembg
+pip install lottie==0.6.11 cairosvg Pillow rembg nudenet
 
 echo Building project...
 npm run build

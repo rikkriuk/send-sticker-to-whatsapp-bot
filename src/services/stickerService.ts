@@ -8,6 +8,14 @@ import { execSync } from "child_process";
 import path from "path";
 import { getUserQueue } from "../helpers/queque";
 import { convertToWebp } from "../helpers/compress";
+import {
+   checkFramesDirNsfw,
+   checkImageNsfw,
+   checkVideoNsfw,
+   isBlockedSticker,
+   markStickerBlocked,
+   NsfwStickerError,
+} from "../helpers/nsfwCheck";
 
 const CACHE_DIR = "/tmp/sticker_cache";
 const CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000; // 7 hari
@@ -34,6 +42,10 @@ export const downloadFile = async (mediaData: MediaData, ctx: any) => {
       const { fileUniqueId, user } = mediaData;
       const dataType = mediaData.fileUrl.split(".");
 
+      if (fileUniqueId && isBlockedSticker(fileUniqueId)) {
+         throw new NsfwStickerError();
+      }
+
       // Cache hit: skip FFmpeg
       if (fileUniqueId) {
          const cachePath = getCachePath(fileUniqueId);
@@ -53,6 +65,10 @@ export const downloadFile = async (mediaData: MediaData, ctx: any) => {
             await downloadWebpWebmFile(mediaData, ctx, { fileType: "webp", mimeType: "image/webp" });
          }
       } catch (error) {
+         if (error instanceof NsfwStickerError) {
+            console.warn(`NSFW sticker blocked (user ${user.telegramId}): ${error.message}`);
+            throw error;
+         }
          await ctx.reply(translate(normalizeLanguage(ctx.state.language), "downloadFailed"), { parse_mode: "Markdown" });
          console.log("Gagal mengunduh file", error);
          throw error;
@@ -82,6 +98,12 @@ export const downloadTgsFile = async (mediaData: MediaData, ctx: any) => {
 
       const [, , frStr] = result.split(":");
       const frameRate = parseFloat(frStr) || 60;
+
+      const nsfwResult = await checkFramesDirNsfw(framesDir);
+      if (nsfwResult.isNsfw) {
+         markStickerBlocked(fileUniqueId);
+         throw new NsfwStickerError(nsfwResult.label, nsfwResult.score);
+      }
 
       await convertToWebp(
          `${framesDir}/frame_%04d.png`,
@@ -134,6 +156,12 @@ export const downloadWebmFile = async (mediaData: MediaData, ctx: any) => {
          throw new Error("Downloaded WebM file is empty");
       }
 
+      const nsfwResult = await checkVideoNsfw(webmPath);
+      if (nsfwResult.isNsfw) {
+         markStickerBlocked(fileUniqueId);
+         throw new NsfwStickerError(nsfwResult.label, nsfwResult.score);
+      }
+
       await convertToWebp(webmPath, 30, webpPath, true);
 
       if (fileUniqueId) {
@@ -144,12 +172,12 @@ export const downloadWebmFile = async (mediaData: MediaData, ctx: any) => {
       console.log("WebP size:", stats.size, "bytes");
 
       await sendStickerToWhatsApp({ filePath: webpPath, mimeType: "image/webp", user }, ctx);
-
-      deleteFile(webmPath);
-      deleteFile(webpPath);
    } catch (error) {
       console.log("Gagal proses webm file", error);
       throw error;
+   } finally {
+      deleteFile(webmPath);
+      deleteFile(webpPath);
    }
 };
 
@@ -173,6 +201,12 @@ export const downloadWebpWebmFile = async (
          writer.on("error", reject);
       });
 
+      const nsfwResult = await checkImageNsfw(filePath);
+      if (nsfwResult.isNsfw) {
+         markStickerBlocked(fileUniqueId);
+         throw new NsfwStickerError(nsfwResult.label, nsfwResult.score);
+      }
+
       await convertToWebp(filePath, 30, outPath, false);
 
       if (fileUniqueId) {
@@ -180,11 +214,11 @@ export const downloadWebpWebmFile = async (
       }
 
       await sendStickerToWhatsApp({ filePath: outPath, mimeType, user }, ctx);
-
-      deleteFile(filePath);
-      deleteFile(outPath);
    } catch (error) {
       console.log("Gagal proses webp/webm file", error);
       throw error;
+   } finally {
+      deleteFile(filePath);
+      deleteFile(outPath);
    }
 };
