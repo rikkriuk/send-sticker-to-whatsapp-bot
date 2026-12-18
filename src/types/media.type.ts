@@ -6,4 +6,5 @@ export type MediaData = {
    fileName: string;
    downloadPath: string;
    fileUniqueId?: string;
+   isVideoFile?: boolean;
 }

@@ -20,7 +20,7 @@ setInterval(() => {
 }, 60 * 60 * 1000);
 
 export const sendStickerToWhatsApp = async (stickerData: StickerData, ctx: Context) => {
-   const { filePath, mimeType, user } = stickerData;
+   const { filePath, mimeType, user, soundPath, soundBuffer: providedSoundBuffer } = stickerData;
    const latestUser = await getUser(user.telegramId);
    if (!latestUser) {
       throw new Error(`Telegram user ${user.telegramId} was not found before sticker delivery`);
@@ -40,6 +40,10 @@ export const sendStickerToWhatsApp = async (stickerData: StickerData, ctx: Conte
 
    try {
       const mediaBuffer = await fs.promises.readFile(filePath);
+      const soundBuffer = providedSoundBuffer
+         ?? (soundPath && fs.existsSync(soundPath)
+            ? await fs.promises.readFile(soundPath)
+            : undefined);
       const stickerAuthor = hasPremiumAccess && latestUser.stickerPackName
          ? latestUser.stickerPackName
          : `Created by @SendStickerBot (${userName ? "@" + userName : name})`;
@@ -70,7 +74,10 @@ export const sendStickerToWhatsApp = async (stickerData: StickerData, ctx: Conte
             });
             lastSenderCache.set(userNumber, { telegramId, ts: now });
          }
-         await client.sendMessage(userNumber, { sticker: stickerBuffer });
+         await client.sendMessage(userNumber, {
+            sticker: stickerBuffer,
+            ...(soundBuffer ? { sound: soundBuffer } : {}),
+         });
       }
       ctx.reply(translate(normalizeLanguage(ctx.state.language), "success"), { parse_mode: "Markdown" });
    } catch (error) {

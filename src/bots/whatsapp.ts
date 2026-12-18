@@ -5,7 +5,10 @@ import makeWASocket, {
 } from "@whiskeysockets/baileys";
 import { downloadContentFromMessage, proto } from "@whiskeysockets/baileys";
 import { addStickerMetadata, makeBackgroundTransparent } from "../helpers/stickerExif";
-import { checkBufferNsfw } from "../helpers/nsfwCheck";
+import { checkBufferNsfw, checkVideoNsfw } from "../helpers/nsfwCheck";
+import { convertToWebp, extractAudioToOggOpus } from "../helpers/compress";
+import { deleteFile } from "../helpers/fileHelper";
+import fs from "fs";
 import qrcode from "qrcode-terminal";
 import whatsappEmitter from "../events/eventEmitter";
 import { Boom } from "@hapi/boom";
@@ -180,6 +183,64 @@ const connectToWhatsApp = async () => {
             );
 
             await sock.sendMessage(resolvedJid, { sticker: stickerBuffer });
+          }
+          continue;
+        }
+
+        const videoMsg = (message as any).videoMessage;
+        const videoCaption = videoMsg?.caption;
+        if (videoMsg && videoCaption && String(videoCaption).trim() === ".sticker") {
+          const id = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+          const videoPath = `/tmp/wa_vid_${id}.mp4`;
+          const webpPath = `/tmp/wa_vid_${id}.webp`;
+          const oggPath = `/tmp/wa_vid_${id}.ogg`;
+
+          try {
+            const stream = await downloadContentFromMessage(videoMsg, "video");
+            const chunks: Buffer[] = [];
+            for await (const chunk of stream) {
+              chunks.push(Buffer.from(chunk));
+            }
+            await fs.promises.writeFile(videoPath, Buffer.concat(chunks));
+
+            const nsfwResult = await checkVideoNsfw(videoPath);
+            if (nsfwResult.isNsfw) {
+              console.warn(`NSFW WhatsApp video sticker blocked from ${resolvedJid}: ${nsfwResult.label}`);
+              await sock.sendMessage(resolvedJid, {
+                text: "🚫 Stiker mengandung konten tidak pantas dan tidak dapat diproses.",
+              });
+              continue;
+            }
+
+            await convertToWebp(videoPath, 30, webpPath, true);
+            const hasSound = await extractAudioToOggOpus(videoPath, oggPath);
+            const webpBuffer = await fs.promises.readFile(webpPath);
+            const soundBuffer = hasSound && fs.existsSync(oggPath)
+              ? await fs.promises.readFile(oggPath)
+              : undefined;
+
+            const phoneNumber = resolvedJid.replace("@s.whatsapp.net", "");
+            const stickerUser = await getUserByWhatsappNumber(phoneNumber);
+            const hasPremiumAccess = stickerUser
+              ? await checkAndResetPremium(stickerUser)
+              : false;
+            const stickerAuthor = hasPremiumAccess && stickerUser?.stickerPackName
+              ? stickerUser.stickerPackName
+              : "Created by @SendStickerBot (WhatsApp)";
+            const stickerBuffer = await addStickerMetadata(
+              webpBuffer,
+              STICKER_PACK_NAME,
+              stickerAuthor
+            );
+
+            await sock.sendMessage(resolvedJid, {
+              sticker: stickerBuffer,
+              ...(soundBuffer ? { sound: soundBuffer } : {}),
+            });
+          } finally {
+            deleteFile(videoPath);
+            deleteFile(webpPath);
+            deleteFile(oggPath);
           }
           continue;
         }

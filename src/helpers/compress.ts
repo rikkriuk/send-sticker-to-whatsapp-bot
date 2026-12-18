@@ -3,6 +3,8 @@ import ffmpeg from "fluent-ffmpeg";
 import { animatedProcessingQueue, staticProcessingQueue } from "./queque";
 
 const MAX_ASSET_SIZE = 900 * 1024;
+const MAX_SOUND_SIZE = 950 * 1024; // <= 1 MB untuk sound sticker WhatsApp
+const SOUND_BITRATES = ["64k", "48k", "32k", "24k"];
 
 const animatedSizes = [
    { q: 50, fps: 15 },
@@ -85,6 +87,51 @@ const runFfmpeg = (input: string, frameRate: number, output: string, options: st
    });
 };
 
+const extractAudioToOggOpus = async (input: string, output: string): Promise<boolean> => {
+   return staticProcessingQueue.add(async (): Promise<boolean> => {
+      for (const bitrate of SOUND_BITRATES) {
+         const options = [
+            "-vn",
+            "-c:a", "libopus",
+            "-b:a", bitrate,
+            "-ac", "1",
+            "-ar", "48000",
+            "-t", "00:00:30",
+         ];
+
+         try {
+            await runFfmpeg(input, 0, output, options);
+         } catch (err: any) {
+            const msg = String(err?.message || "");
+            if (
+               msg.includes("does not contain any stream") ||
+               msg.includes("Output file does not contain any stream")
+            ) {
+               try { if (fs.existsSync(output)) fs.unlinkSync(output); } catch (_) {}
+               return false;
+            }
+            throw err;
+         }
+
+         if (fs.existsSync(output)) {
+            const size = fs.statSync(output).size;
+            console.log(`[sound] Ogg Opus size b=${bitrate}: ${size} bytes`);
+            if (size > 0 && size <= MAX_SOUND_SIZE) {
+               return true;
+            }
+         }
+      }
+
+      if (fs.existsSync(output)) {
+         const size = fs.statSync(output).size;
+         if (size > 0 && size <= 1024 * 1024) return true;
+         try { fs.unlinkSync(output); } catch (_) {}
+      }
+      return false;
+   });
+};
+
 export {
    convertToWebp,
+   extractAudioToOggOpus,
 }

@@ -4,10 +4,11 @@ import { sendStickerToWhatsApp } from "../helpers/whatsappHelper";
 import { deleteFile } from "../helpers/fileHelper";
 import { normalizeLanguage, translate } from "../lang";
 import { MediaData } from "../types/media.type";
-import { execSync } from "child_process";
+import { execFile } from "child_process";
 import path from "path";
+import { promisify } from "util";
 import { getUserQueue } from "../helpers/queque";
-import { convertToWebp } from "../helpers/compress";
+import { convertToWebp, extractAudioToOggOpus } from "../helpers/compress";
 import {
    checkFramesDirNsfw,
    checkImageNsfw,
@@ -16,6 +17,8 @@ import {
    markStickerBlocked,
    NsfwStickerError,
 } from "../helpers/nsfwCheck";
+
+const execFileAsync = promisify(execFile);
 
 const CACHE_DIR = "/tmp/sticker_cache";
 const CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000; // 7 hari
@@ -35,6 +38,13 @@ const pruneCache = () => {
 pruneCache();
 
 const getCachePath = (fileUniqueId: string) => `${CACHE_DIR}/${fileUniqueId}.webp`;
+const getSoundCachePath = (fileUniqueId: string) => `${CACHE_DIR}/${fileUniqueId}.ogg`;
+
+const resolveTgsScriptPath = (): string => {
+   const primary = path.join(__dirname, "../scripts/tgs2frames.py");
+   if (fs.existsSync(primary)) return primary;
+   return path.join(__dirname, "../../src/scripts/tgs2frames.py");
+};
 
 export const downloadFile = async (mediaData: MediaData, ctx: any) => {
    const queue = getUserQueue(mediaData.user.telegramId);
@@ -50,17 +60,30 @@ export const downloadFile = async (mediaData: MediaData, ctx: any) => {
       if (fileUniqueId) {
          const cachePath = getCachePath(fileUniqueId);
          if (fs.existsSync(cachePath)) {
-            console.log(`Cache hit stiker: ${fileUniqueId}`);
-            await sendStickerToWhatsApp({ filePath: cachePath, mimeType: "image/webp", user }, ctx);
+            const soundCachePath = getSoundCachePath(fileUniqueId);
+            const hasCachedSound = fs.existsSync(soundCachePath);
+            console.log(`Cache hit stiker: ${fileUniqueId}${hasCachedSound ? " (+sound)" : ""}`);
+            await sendStickerToWhatsApp(
+               {
+                  filePath: cachePath,
+                  mimeType: "image/webp",
+                  user,
+                  ...(hasCachedSound ? { soundPath: soundCachePath } : {}),
+               },
+               ctx
+            );
             return;
          }
       }
 
       try {
-         if (dataType[dataType.length - 1] === "tgs") {
+         const ext = dataType[dataType.length - 1]?.toLowerCase();
+         if (ext === "tgs") {
             await downloadTgsFile(mediaData, ctx);
-         } else if (dataType[dataType.length - 1] === "webm") {
+         } else if (ext === "webm") {
             await downloadWebmFile(mediaData, ctx);
+         } else if (mediaData.isVideoFile || ext === "mp4" || ext === "mov" || ext === "mkv") {
+            await downloadVideoFile(mediaData, ctx);
          } else {
             await downloadWebpWebmFile(mediaData, ctx, { fileType: "webp", mimeType: "image/webp" });
          }
@@ -93,8 +116,9 @@ export const downloadTgsFile = async (mediaData: MediaData, ctx: any) => {
 
       fs.mkdirSync(framesDir, { recursive: true });
 
-      const scriptPath = path.join(__dirname, "../../src/scripts/tgs2frames.py");
-      const result = execSync(`python3 ${scriptPath} ${tgsPath} ${framesDir}`).toString().trim();
+      const scriptPath = resolveTgsScriptPath();
+      const { stdout } = await execFileAsync("python3", [scriptPath, tgsPath, framesDir]);
+      const result = stdout.trim();
 
       const [, , frStr] = result.split(":");
       const frameRate = parseFloat(frStr) || 60;
@@ -220,5 +244,61 @@ export const downloadWebpWebmFile = async (
    } finally {
       deleteFile(filePath);
       deleteFile(outPath);
+   }
+};
+
+export const downloadVideoFile = async (mediaData: MediaData, ctx: any) => {
+   const { user, fileUrl, fileName, downloadPath, fileUniqueId } = mediaData;
+   const videoPath = `${downloadPath}/${fileName}.mp4`;
+   const webpPath = `${downloadPath}/${fileName}.webp`;
+   const oggPath = `${downloadPath}/${fileName}.ogg`;
+
+   try {
+      const writer = fs.createWriteStream(videoPath);
+      const response = await axios({ url: fileUrl, method: "GET", responseType: "stream" });
+      response.data.pipe(writer);
+
+      await new Promise<void>((resolve, reject) => {
+         writer.on("finish", resolve);
+         writer.on("error", reject);
+      });
+
+      const fileSize = fs.statSync(videoPath).size;
+      if (fileSize === 0) {
+         throw new Error("Downloaded video file is empty");
+      }
+
+      const nsfwResult = await checkVideoNsfw(videoPath);
+      if (nsfwResult.isNsfw) {
+         markStickerBlocked(fileUniqueId);
+         throw new NsfwStickerError(nsfwResult.label, nsfwResult.score);
+      }
+
+      await convertToWebp(videoPath, 30, webpPath, true);
+      const hasSound = await extractAudioToOggOpus(videoPath, oggPath);
+
+      if (fileUniqueId) {
+         fs.copyFileSync(webpPath, getCachePath(fileUniqueId));
+         if (hasSound && fs.existsSync(oggPath)) {
+            fs.copyFileSync(oggPath, getSoundCachePath(fileUniqueId));
+         }
+      }
+
+      await sendStickerToWhatsApp(
+         {
+            filePath: webpPath,
+            mimeType: "image/webp",
+            user,
+            ...(hasSound ? { soundPath: oggPath } : {}),
+         },
+         ctx
+      );
+   } catch (error) {
+      console.log("Gagal proses video file", error);
+      throw error;
+   } finally {
+      deleteFile(videoPath);
+      deleteFile(webpPath);
+      deleteFile(oggPath);
    }
 };

@@ -4,6 +4,7 @@ import {
    hears,
    handleTextMessage,
    handleStickerMessage,
+   handleVideoMessage,
    handleProfile,
    handleListUser,
    handleHelper,
@@ -83,6 +84,8 @@ bot.hears("hi", (ctx) => hears(ctx));
 bot.on("text", (ctx) => handleTextMessage(ctx));
 bot.on("photo", (ctx) => handleQrisPhoto(ctx));
 bot.on("sticker", (ctx) => handleStickerMessage(ctx));
+bot.on("video", (ctx) => handleVideoMessage(ctx));
+bot.on("animation", (ctx) => handleVideoMessage(ctx));
 
 bot.catch((err, ctx) => {
    console.error(`[Bot Error] Update ${ctx.updateType}:`, err);

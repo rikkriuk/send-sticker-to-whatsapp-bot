@@ -4,4 +4,6 @@ export type StickerData = {
    filePath: string;
    mimeType: string;
    user: IUser;
+   soundPath?: string;
+   soundBuffer?: Buffer;
 }

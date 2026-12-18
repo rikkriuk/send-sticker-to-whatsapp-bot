@@ -691,9 +691,46 @@ export const handleStickerMessage = async (ctx: Context) => {
    const fileId = message?.sticker?.file_id;
    const fileUniqueId = message?.sticker?.file_unique_id;
    const isAnimated = message?.sticker?.is_animated;
-   const isVideo = message?.sticker?.is_video;
 
-   const limitCost = isAnimated ? 3 : 1;
+   await handleIncomingStickerMedia(ctx, {
+      fileId,
+      fileUniqueId,
+      limitCost: isAnimated ? 3 : 1,
+      isVideoFile: false,
+   });
+};
+
+export const handleVideoMessage = async (ctx: Context) => {
+   const msg = ctx.message as {
+      video?: { file_id: string; file_unique_id: string; file_size?: number };
+      animation?: { file_id: string; file_unique_id: string; file_size?: number };
+   };
+   const media = msg?.video ?? msg?.animation;
+   if (!media?.file_id) return;
+
+   if (media.file_size && media.file_size > 20 * 1024 * 1024) {
+      ctx.reply(t(ctx, "downloadFailed"), { parse_mode: "Markdown" });
+      return;
+   }
+
+   await handleIncomingStickerMedia(ctx, {
+      fileId: media.file_id,
+      fileUniqueId: media.file_unique_id,
+      limitCost: 3,
+      isVideoFile: true,
+   });
+};
+
+const handleIncomingStickerMedia = async (
+   ctx: Context,
+   options: {
+      fileId: string;
+      fileUniqueId: string;
+      limitCost: number;
+      isVideoFile: boolean;
+   }
+) => {
+   const { fileId, fileUniqueId, limitCost, isVideoFile } = options;
 
    if (!isClientReady) {
       ctx.reply(t(ctx, "whatsappNotReady"), { parse_mode: "Markdown" });
@@ -756,7 +793,7 @@ export const handleStickerMessage = async (ctx: Context) => {
 
    const isAdmin = user.role === ROLES.ADMIN;
 
-   if (!isAdmin) {
+   if (!isAdmin && !isPremium) {
       if (user.isProcessing) {
          ctx.reply(t(ctx, "pending"), { parse_mode: "Markdown" });
          return;
@@ -766,13 +803,21 @@ export const handleStickerMessage = async (ctx: Context) => {
 
    ctx.reply(t(ctx, "process"), { parse_mode: "Markdown" });
 
-   processSticker(ctx, user, fileId, fileUniqueId, isPremium, limitCost).catch(async (error) => {
+   processSticker(ctx, user, fileId, fileUniqueId, isPremium, limitCost, isVideoFile).catch(async (error) => {
       console.error("Error processing sticker:", error);
-      if (!isAdmin) await resetUserProcessing(user._id);
+      if (!isAdmin && !isPremium) await resetUserProcessing(user._id);
    });
 };
 
-const processSticker = async (ctx: Context, user: any, fileId: string, fileUniqueId: string, isPremium: boolean, limitCost: number = 1) => {
+const processSticker = async (
+   ctx: Context,
+   user: any,
+   fileId: string,
+   fileUniqueId: string,
+   isPremium: boolean,
+   limitCost: number = 1,
+   isVideoFile: boolean = false
+) => {
    try {
       const downloadPath = "/tmp";
       if (!fs.existsSync(downloadPath)) {
@@ -782,9 +827,10 @@ const processSticker = async (ctx: Context, user: any, fileId: string, fileUniqu
       const mediaData = {
          user: user,
          fileUrl: await getFileUrl(fileId),
-         fileName: `${new Date().getTime()}`,
+         fileName: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
          downloadPath: downloadPath,
          fileUniqueId,
+         isVideoFile,
       };
 
       await downloadFile(mediaData, ctx);
@@ -799,9 +845,9 @@ const processSticker = async (ctx: Context, user: any, fileId: string, fileUniqu
       }
       throw error;
    } finally {
-      if (user.role !== ROLES.ADMIN) {
-         await resetUserProcessing(user._id)
-      };
+      if (user.role !== ROLES.ADMIN && !isPremium) {
+         await resetUserProcessing(user._id);
+      }
    }
 };
 
