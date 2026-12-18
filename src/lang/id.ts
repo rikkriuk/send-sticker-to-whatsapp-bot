@@ -160,6 +160,8 @@ const id = {
   chatNotFound: "_Chat tidak tersedia._",
   success: "_Stiker berhasil dikirim!_",
   nsfwBlocked: "🚫 _Stiker ditolak karena terdeteksi mengandung konten tidak pantas._",
+  nsfwWarning: "⚠️ _Stiker ditolak karena terdeteksi konten tidak pantas._\n\nPeringatan: *{{warnings}}/{{max}}* (akun Telegram & WhatsApp akan diblokir jika mencapai {{max}} peringatan).",
+  nsfwAutoBlocked: "🚫 _Akun kamu telah diblokir otomatis (Telegram & WhatsApp) karena mencapai {{warnings}}/{{max}} peringatan konten tidak pantas. Hubungi admin._",
   downloadFailed: "_Gagal mengunduh file._",
   stickerDeliveryTitle: "🎁 *Stiker dari Telegram*",
   sender: "👤 *Pengirim:*",

@@ -19,6 +19,7 @@ export interface IUser extends Document {
   stickerLimitResetAt?: Date;
   premiumExpiredAt: Date | null;
   isBlocked: boolean;
+  nsfwWarnings?: number;
   referralCount: number;
   isTelegramAIEnabled: boolean;
   isWAAIEnabled: boolean;

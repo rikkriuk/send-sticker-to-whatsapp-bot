@@ -64,6 +64,10 @@ const UserSchema: Schema = new Schema(
       type: Boolean,
       default: false
     },
+    nsfwWarnings: {
+      type: Number,
+      default: 0,
+    },
     referralCount: {
       type: Number,
       default: 0,

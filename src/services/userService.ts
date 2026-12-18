@@ -8,6 +8,7 @@ import {
    REFERRAL_STICKER_LIMIT_BONUS,
    DEFAULT_DAILY_STICKER_LIMIT,
    REVIEW_STICKER_LIMIT_BONUS,
+   NSFW_MAX_WARNINGS,
 } from "../constants/businessConfig";
 import { isSuperAdmin } from "../constants/roles";
 import { UserLanguage } from "../types/userModel.type";
@@ -250,9 +251,34 @@ export const blockUser = async (telegramId: number) => {
 export const unblockUser = async (telegramId: number) => {
    return await User.findOneAndUpdate(
       { telegramId },
-      { $set: { isBlocked: false } },
+      { $set: { isBlocked: false, nsfwWarnings: 0 } },
       { new: true }
    );
+};
+
+export const recordNsfwWarning = async (telegramId: number) => {
+   const updated = await User.findOneAndUpdate(
+      { telegramId },
+      { $inc: { nsfwWarnings: 1 } },
+      { new: true }
+   );
+   if (!updated) return null;
+
+   const warnings = updated.nsfwWarnings ?? 1;
+   let justBlocked = false;
+
+   if (warnings >= NSFW_MAX_WARNINGS && !updated.isBlocked) {
+      await User.findByIdAndUpdate(updated._id, { $set: { isBlocked: true } });
+      updated.isBlocked = true;
+      justBlocked = true;
+   }
+
+   return {
+      warnings,
+      maxWarnings: NSFW_MAX_WARNINGS,
+      isBlocked: Boolean(updated.isBlocked),
+      justBlocked,
+   };
 };
 
 export const setPremium = async (telegramId: number, days: number) => {

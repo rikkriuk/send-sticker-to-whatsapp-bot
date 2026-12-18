@@ -156,6 +156,8 @@ const en = {
   chatNotFound: "_Chat not available._",
   success: "_Sticker sent successfully!_",
   nsfwBlocked: "🚫 _Sticker rejected because it was detected as containing inappropriate content._",
+  nsfwWarning: "⚠️ _Sticker rejected because it was detected as containing inappropriate content._\n\nWarning: *{{warnings}}/{{max}}* (your Telegram & WhatsApp access will be blocked at {{max}} warnings).",
+  nsfwAutoBlocked: "🚫 _Your account has been automatically blocked (Telegram & WhatsApp) after reaching {{warnings}}/{{max}} inappropriate content warnings. Contact admin._",
   downloadFailed: "_Failed to download the file._",
   stickerDeliveryTitle: "🎁 *Sticker from Telegram*",
   sender: "👤 *Sender:*",

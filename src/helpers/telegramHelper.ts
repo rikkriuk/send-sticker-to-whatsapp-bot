@@ -32,6 +32,7 @@ import {
    getReviewsPage,
    setWhatsappNumbers,
    setStickerPackName,
+   recordNsfwWarning,
 } from "../services/userService";
 import { deleteBusinessQris, saveBusinessQris } from "../services/businessConfigService";
 import { isValidWhatsAppNumber, looksLikePhoneNumber } from "./phoneValidate";
@@ -61,6 +62,7 @@ import {
    REVIEW_STICKER_LIMIT_BONUS,
    PREMIUM_PRICE_LABEL,
    STICKER_PACK_NAME_MAX_LENGTH,
+   NSFW_MAX_WARNINGS,
 } from "../constants/businessConfig";
 import {
    Language,
@@ -571,6 +573,11 @@ export const handleTextMessage = async (ctx: Context) => {
          return;
       }
 
+      if (user.isBlocked) {
+         ctx.reply(t(ctx, "blocked"), { parse_mode: "Markdown" });
+         return;
+      }
+
       const text = ctx.message.text.trim();
       if (!text) {
          ctx.reply(t(ctx, "inValidTextFormat"), { parse_mode: "Markdown" });
@@ -677,6 +684,11 @@ export const handleTextMessage = async (ctx: Context) => {
          return;
       }
 
+      if (user.isBlocked) {
+         ctx.reply(t(ctx, "blocked"), { parse_mode: "Markdown" });
+         return;
+      }
+
       const reply = await askAI(ctx.message.text, "telegram");
       ctx.reply(`_${escapeMarkdown(reply)}_`, { parse_mode: "Markdown" });
    }
@@ -749,7 +761,7 @@ const handleIncomingStickerMedia = async (
    }
 
    if (fileUniqueId && isBlockedSticker(fileUniqueId)) {
-      ctx.reply(t(ctx, "nsfwBlocked"), { parse_mode: "Markdown" });
+      await handleNsfwViolation(ctx, user);
       return;
    }
 
@@ -839,7 +851,7 @@ const processSticker = async (
       }
    } catch (error) {
       if (error instanceof NsfwStickerError) {
-         ctx.reply(t(ctx, "nsfwBlocked"), { parse_mode: "Markdown" });
+         await handleNsfwViolation(ctx, user);
       } else {
          ctx.reply(t(ctx, "failed"), { parse_mode: "Markdown" });
       }
@@ -849,6 +861,40 @@ const processSticker = async (
          await resetUserProcessing(user._id);
       }
    }
+};
+
+const handleNsfwViolation = async (ctx: Context, user: any) => {
+   const result = await recordNsfwWarning(user.telegramId);
+   if (!result) {
+      await ctx.reply(t(ctx, "nsfwBlocked"), { parse_mode: "Markdown" });
+      return;
+   }
+
+   if (result.isBlocked) {
+      await ctx.reply(
+         t(ctx, "nsfwAutoBlocked", { warnings: result.warnings, max: result.maxWarnings }),
+         { parse_mode: "Markdown" }
+      );
+      if (result.justBlocked) {
+         try {
+            const adminMsg = [
+               "🚫 *Akun Diblokir Otomatis (NSFW)*",
+               "",
+               `*${escapeMarkdown(user.name || "User")}*`,
+               `├ ${t(ctx, "usernameLabel")}: ${user.userName ? `@${escapeMarkdown(user.userName)}` : "-"}`,
+               `├ Peringatan: ${result.warnings}/${result.maxWarnings}`,
+               `└ ${t(ctx, "telegramIdLabel")}: [${user.telegramId}](tg://user?id=${user.telegramId})`,
+            ].join("\n");
+            await ctx.telegram.sendMessage(ADMIN_TELEGRAM_ID, adminMsg, { parse_mode: "Markdown" });
+         } catch (_) {}
+      }
+      return;
+   }
+
+   await ctx.reply(
+      t(ctx, "nsfwWarning", { warnings: result.warnings, max: result.maxWarnings }),
+      { parse_mode: "Markdown" }
+   );
 };
 
 export const handleProfile = async (ctx: Context) => {

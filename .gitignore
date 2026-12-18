@@ -5,3 +5,4 @@ dist
 .wwebjs_cache
 ffmpeg.exe
 auth_info_baileys/
+.DS_Store

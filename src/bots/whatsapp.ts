@@ -12,15 +12,51 @@ import fs from "fs";
 import qrcode from "qrcode-terminal";
 import whatsappEmitter from "../events/eventEmitter";
 import { Boom } from "@hapi/boom";
-import { getUserByWhatsappNumber, getAIConfig, checkAndResetPremium } from "../services/userService";
+import { getUserByWhatsappNumber, getAIConfig, checkAndResetPremium, recordNsfwWarning } from "../services/userService";
 import { askAI } from "../services/aiService";
 import { getBusinessQris } from "../services/businessConfigService";
-import { STICKER_PACK_NAME } from "../constants/businessConfig";
+import { NSFW_MAX_WARNINGS, STICKER_PACK_NAME } from "../constants/businessConfig";
 
 let sock: ReturnType<typeof makeWASocket>;
 let reconnectTimeout: ReturnType<typeof setTimeout> | undefined;
 
 const RECONNECT_DELAY_MS = 5000;
+const unregisteredWaWarnings = new Map<string, number>();
+
+const isWhatsappSenderBlocked = (phoneNumber: string, user: any): boolean => {
+  if (user?.isBlocked) return true;
+  return (unregisteredWaWarnings.get(phoneNumber) ?? 0) >= NSFW_MAX_WARNINGS;
+};
+
+const handleWhatsappNsfwViolation = async (resolvedJid: string, phoneNumber: string, user: any) => {
+  if (user) {
+    const result = await recordNsfwWarning(user.telegramId);
+    if (result?.isBlocked) {
+      await sock.sendMessage(resolvedJid, {
+        text: `🚫 Akun kamu telah diblokir otomatis (Telegram & WhatsApp) karena mencapai ${result.warnings}/${result.maxWarnings} peringatan konten tidak pantas. Hubungi admin.`,
+      });
+      return;
+    }
+    const warnings = result?.warnings ?? 1;
+    const maxWarnings = result?.maxWarnings ?? NSFW_MAX_WARNINGS;
+    await sock.sendMessage(resolvedJid, {
+      text: `⚠️ Stiker ditolak karena terdeteksi konten tidak pantas.\nPeringatan: ${warnings}/${maxWarnings} (akun akan diblokir di Telegram & WhatsApp jika mencapai ${maxWarnings} peringatan).`,
+    });
+    return;
+  }
+
+  const nextCount = (unregisteredWaWarnings.get(phoneNumber) ?? 0) + 1;
+  unregisteredWaWarnings.set(phoneNumber, nextCount);
+  if (nextCount >= NSFW_MAX_WARNINGS) {
+    await sock.sendMessage(resolvedJid, {
+      text: `🚫 Nomor kamu telah diblokir karena mencapai ${nextCount}/${NSFW_MAX_WARNINGS} peringatan konten tidak pantas. Hubungi admin.`,
+    });
+  } else {
+    await sock.sendMessage(resolvedJid, {
+      text: `⚠️ Stiker ditolak karena terdeteksi konten tidak pantas.\nPeringatan: ${nextCount}/${NSFW_MAX_WARNINGS} (nomor akan diblokir jika mencapai ${NSFW_MAX_WARNINGS} peringatan).`,
+    });
+  }
+};
 
 const getMessageText = (message: proto.IMessage | null | undefined): string => {
   let currentMessage: any = message;
@@ -144,6 +180,15 @@ const connectToWhatsApp = async () => {
           const trimmed = String(caption).trim();
 
           if (trimmed === ".sticker" || trimmed === ".sticker-t") {
+            const phoneNumber = resolvedJid.replace("@s.whatsapp.net", "");
+            const stickerUser = await getUserByWhatsappNumber(phoneNumber);
+            if (isWhatsappSenderBlocked(phoneNumber, stickerUser)) {
+              await sock.sendMessage(resolvedJid, {
+                text: "🚫 Akun kamu telah diblokir. Hubungi admin.",
+              });
+              continue;
+            }
+
             const stream = await downloadContentFromMessage(imageMsg, "image");
             const chunks: Buffer[] = [];
             for await (const chunk of stream) {
@@ -154,9 +199,7 @@ const connectToWhatsApp = async () => {
             const nsfwResult = await checkBufferNsfw(buffer, "jpg");
             if (nsfwResult.isNsfw) {
               console.warn(`NSFW WhatsApp sticker blocked from ${resolvedJid}: ${nsfwResult.label}`);
-              await sock.sendMessage(resolvedJid, {
-                text: "🚫 Stiker mengandung konten tidak pantas dan tidak dapat diproses.",
-              });
+              await handleWhatsappNsfwViolation(resolvedJid, phoneNumber, stickerUser);
               continue;
             }
 
@@ -168,8 +211,6 @@ const connectToWhatsApp = async () => {
               }
             }
 
-            const phoneNumber = resolvedJid.replace("@s.whatsapp.net", "");
-            const stickerUser = await getUserByWhatsappNumber(phoneNumber);
             const hasPremiumAccess = stickerUser
               ? await checkAndResetPremium(stickerUser)
               : false;
@@ -190,6 +231,15 @@ const connectToWhatsApp = async () => {
         const videoMsg = (message as any).videoMessage;
         const videoCaption = videoMsg?.caption;
         if (videoMsg && videoCaption && String(videoCaption).trim() === ".sticker") {
+          const phoneNumber = resolvedJid.replace("@s.whatsapp.net", "");
+          const stickerUser = await getUserByWhatsappNumber(phoneNumber);
+          if (isWhatsappSenderBlocked(phoneNumber, stickerUser)) {
+            await sock.sendMessage(resolvedJid, {
+              text: "🚫 Akun kamu telah diblokir. Hubungi admin.",
+            });
+            continue;
+          }
+
           const id = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
           const videoPath = `/tmp/wa_vid_${id}.mp4`;
           const webpPath = `/tmp/wa_vid_${id}.webp`;
@@ -206,9 +256,7 @@ const connectToWhatsApp = async () => {
             const nsfwResult = await checkVideoNsfw(videoPath);
             if (nsfwResult.isNsfw) {
               console.warn(`NSFW WhatsApp video sticker blocked from ${resolvedJid}: ${nsfwResult.label}`);
-              await sock.sendMessage(resolvedJid, {
-                text: "🚫 Stiker mengandung konten tidak pantas dan tidak dapat diproses.",
-              });
+              await handleWhatsappNsfwViolation(resolvedJid, phoneNumber, stickerUser);
               continue;
             }
 
@@ -219,8 +267,6 @@ const connectToWhatsApp = async () => {
               ? await fs.promises.readFile(oggPath)
               : undefined;
 
-            const phoneNumber = resolvedJid.replace("@s.whatsapp.net", "");
-            const stickerUser = await getUserByWhatsappNumber(phoneNumber);
             const hasPremiumAccess = stickerUser
               ? await checkAndResetPremium(stickerUser)
               : false;
@@ -260,7 +306,7 @@ const connectToWhatsApp = async () => {
 
         const phoneNumber = resolvedJid.replace("@s.whatsapp.net", "");
         const user = await getUserByWhatsappNumber(phoneNumber);
-        if (!user) continue;
+        if (!user || user.isBlocked) continue;
 
         const reply = await askAI(trimmedText, "whatsapp");
         const finalReply = reply?.trim();
