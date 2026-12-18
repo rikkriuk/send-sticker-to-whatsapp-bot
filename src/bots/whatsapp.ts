@@ -6,7 +6,7 @@ import makeWASocket, {
 import { downloadContentFromMessage, proto } from "@whiskeysockets/baileys";
 import { addStickerMetadata, makeBackgroundTransparent } from "../helpers/stickerExif";
 import { checkBufferNsfw, checkVideoNsfw } from "../helpers/nsfwCheck";
-import { convertToWebp, extractAudioToM4a } from "../helpers/compress";
+import { convertToWebp, extractAudioToOggOpus } from "../helpers/compress";
 import { deleteFile } from "../helpers/fileHelper";
 import fs from "fs";
 import qrcode from "qrcode-terminal";
@@ -144,6 +144,21 @@ const connectToWhatsApp = async () => {
           : jid;
 
         const message = msg.message;
+        if ((message as any)?.audioStickerMessage) {
+          const inner = (message as any).audioStickerMessage?.message?.stickerMessage;
+          console.log("[WA audioStickerMessage observed]", {
+            isAnimated: inner?.isAnimated,
+            width: inner?.width,
+            height: inner?.height,
+            mimetype: inner?.mimetype,
+            fileLength: inner?.fileLength?.toString?.(),
+            audioMimetype: inner?.audioMessage?.mimetype,
+            audioSeconds: inner?.audioMessage?.seconds,
+            audioPtt: inner?.audioMessage?.ptt,
+            audioFileLength: inner?.audioMessage?.fileLength?.toString?.(),
+            hasWaveform: Boolean(inner?.audioMessage?.waveform?.length),
+          });
+        }
         const messageText = getMessageText(message).trim();
         const isQrisCommand = messageText.toLowerCase() === "qris";
         if (isQrisCommand) {
@@ -249,7 +264,7 @@ const connectToWhatsApp = async () => {
           const id = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
           const videoPath = `/tmp/wa_vid_${id}.mp4`;
           const webpPath = `/tmp/wa_vid_${id}.webp`;
-          const soundPath = `/tmp/wa_vid_${id}.m4a`;
+          const soundPath = `/tmp/wa_vid_${id}.ogg`;
 
           try {
             const stream = await downloadContentFromMessage(videoMsg, "video");
@@ -266,8 +281,8 @@ const connectToWhatsApp = async () => {
               continue;
             }
 
-            await convertToWebp(videoPath, 30, webpPath, true);
-            const hasSound = await extractAudioToM4a(videoPath, soundPath);
+            await convertToWebp(videoPath, 0, webpPath, true);
+            const hasSound = await extractAudioToOggOpus(videoPath, soundPath);
             const webpBuffer = await fs.promises.readFile(webpPath);
             const soundBuffer = hasSound && fs.existsSync(soundPath)
               ? await fs.promises.readFile(soundPath)
@@ -287,6 +302,9 @@ const connectToWhatsApp = async () => {
 
             await sock.sendMessage(resolvedJid, {
               sticker: stickerBuffer,
+              width: 512,
+              height: 512,
+              isAnimated: true,
               ...(soundBuffer ? { sound: soundBuffer } : {}),
             });
           } finally {

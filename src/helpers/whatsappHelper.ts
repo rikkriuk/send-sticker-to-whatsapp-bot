@@ -11,6 +11,13 @@ import { checkAndResetPremium, getUser } from "../services/userService";
 const CACHE_TTL = 24 * 60 * 60 * 1000; // 24 jam
 const lastSenderCache = new Map<string, { telegramId: number; ts: number }>();
 
+const isAnimatedWebpBuffer = (buffer: Buffer): boolean =>
+   buffer.length >= 21 &&
+   buffer.toString("latin1", 0, 4) === "RIFF" &&
+   buffer.toString("latin1", 8, 12) === "WEBP" &&
+   buffer.toString("latin1", 12, 16) === "VP8X" &&
+   (buffer[20] & 0x02) !== 0;
+
 // Bersihkan cache expired setiap jam
 setInterval(() => {
    const now = Date.now();
@@ -76,6 +83,9 @@ export const sendStickerToWhatsApp = async (stickerData: StickerData, ctx: Conte
          }
          await client.sendMessage(userNumber, {
             sticker: stickerBuffer,
+            width: 512,
+            height: 512,
+            isAnimated: isAnimatedWebpBuffer(stickerBuffer),
             ...(soundBuffer ? { sound: soundBuffer } : {}),
          });
       }

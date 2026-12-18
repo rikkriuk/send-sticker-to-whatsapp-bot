@@ -8,7 +8,7 @@ import { execFile } from "child_process";
 import path from "path";
 import { promisify } from "util";
 import { getUserQueue } from "../helpers/queque";
-import { convertToWebp, extractAudioToM4a } from "../helpers/compress";
+import { convertToWebp, extractAudioToOggOpus } from "../helpers/compress";
 import {
    checkFramesDirNsfw,
    checkImageNsfw,
@@ -38,7 +38,7 @@ const pruneCache = () => {
 pruneCache();
 
 const getCachePath = (fileUniqueId: string) => `${CACHE_DIR}/${fileUniqueId}.webp`;
-const getSoundCachePath = (fileUniqueId: string) => `${CACHE_DIR}/${fileUniqueId}.m4a`;
+const getSoundCachePath = (fileUniqueId: string) => `${CACHE_DIR}/${fileUniqueId}.ogg`;
 
 const resolveTgsScriptPath = (): string => {
    const primary = path.join(__dirname, "../scripts/tgs2frames.py");
@@ -186,7 +186,7 @@ export const downloadWebmFile = async (mediaData: MediaData, ctx: any) => {
          throw new NsfwStickerError(nsfwResult.label, nsfwResult.score);
       }
 
-      await convertToWebp(webmPath, 30, webpPath, true);
+      await convertToWebp(webmPath, 0, webpPath, true);
 
       if (fileUniqueId) {
          fs.copyFileSync(webpPath, getCachePath(fileUniqueId));
@@ -251,7 +251,7 @@ export const downloadVideoFile = async (mediaData: MediaData, ctx: any) => {
    const { user, fileUrl, fileName, downloadPath, fileUniqueId } = mediaData;
    const videoPath = `${downloadPath}/${fileName}.mp4`;
    const webpPath = `${downloadPath}/${fileName}.webp`;
-   const soundPath = `${downloadPath}/${fileName}.m4a`;
+   const soundPath = `${downloadPath}/${fileName}.ogg`;
 
    try {
       const writer = fs.createWriteStream(videoPath);
@@ -274,8 +274,8 @@ export const downloadVideoFile = async (mediaData: MediaData, ctx: any) => {
          throw new NsfwStickerError(nsfwResult.label, nsfwResult.score);
       }
 
-      await convertToWebp(videoPath, 30, webpPath, true);
-      const hasSound = await extractAudioToM4a(videoPath, soundPath);
+      await convertToWebp(videoPath, 0, webpPath, true);
+      const hasSound = await extractAudioToOggOpus(videoPath, soundPath);
 
       if (fileUniqueId) {
          fs.copyFileSync(webpPath, getCachePath(fileUniqueId));

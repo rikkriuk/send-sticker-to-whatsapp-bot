@@ -1,14 +1,28 @@
 import { Sticker, StickerTypes } from "wa-sticker-formatter";
+import Exif from "wa-sticker-formatter/dist/internal/Metadata/Exif";
 import { spawn } from "child_process";
 import path from "path";
+
+const isWebpBuffer = (buffer: Buffer): boolean =>
+   buffer.length >= 12 &&
+   buffer.toString("latin1", 0, 4) === "RIFF" &&
+   buffer.toString("latin1", 8, 12) === "WEBP";
 
 export const addStickerMetadata = async (
    buffer: Buffer,
    packname: string,
    author: string
 ): Promise<Buffer> => {
+   // Jika sudah WebP dari ffmpeg, langsung inject EXIF tanpa re-encode ulang lewat sharp
+   if (isWebpBuffer(buffer)) {
+      const exif = new Exif({ pack: packname, author, type: StickerTypes.FULL });
+      const result = await exif.add(buffer);
+      console.log(`Sticker size (direct EXIF): ${result.length} bytes`);
+      return result;
+   }
+
    const qualities = [50, 30, 20, 10];
-   const MAX_SIZE = 900 * 1024;
+   const MAX_SIZE = 480 * 1024;
 
    for (const quality of qualities) {
       const sticker = new Sticker(buffer, {

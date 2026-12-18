@@ -2,14 +2,17 @@ import fs from "fs";
 import ffmpeg from "fluent-ffmpeg";
 import { animatedProcessingQueue, staticProcessingQueue } from "./queque";
 
-const MAX_ASSET_SIZE = 900 * 1024;
+const MAX_STATIC_ASSET_SIZE = 900 * 1024;
+const MAX_ANIMATED_ASSET_SIZE = 470 * 1024; // batas aman stiker animasi Android (< 500 KB)
 const MAX_SOUND_SIZE = 950 * 1024; // <= 1 MB untuk sound sticker WhatsApp
 const SOUND_BITRATES = ["64k", "48k", "32k", "24k"];
 
 const animatedSizes = [
    { q: 50, fps: 15 },
-   { q: 30, fps: 12 },
+   { q: 35, fps: 12 },
+   { q: 20, fps: 10 },
    { q: 10, fps: 8 },
+   { q: 5, fps: 6 },
 ];
 
 const staticSizes = [
@@ -33,27 +36,27 @@ const convertToWebp = async (input: string, frameRate: number, output: string, a
          for (const { q, fps } of animatedSizes.slice(startIndex)) {
             const options = [
                "-vcodec", "libwebp_anim",
-               "-vf", `scale=512:512:force_original_aspect_ratio=decrease,fps=${fps}`,
+               "-vf", `scale=512:512:force_original_aspect_ratio=decrease,format=rgba,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000,fps=${fps}`,
                "-loop", "0",
                "-preset", "default",
                "-compression_level", "6",
                "-q:v", `${q}`,
                "-an",
-               "-t", "00:00:06",
+               "-t", "00:00:10",
             ];
 
             await runFfmpeg(input, frameRate, output, options);
 
             const size = fs.statSync(output).size;
             console.log(`[animated] WebP size q=${q} fps=${fps}: ${size} bytes`);
-            if (size <= MAX_ASSET_SIZE) break;
+            if (size <= MAX_ANIMATED_ASSET_SIZE) break;
          }
       } else {
          // Static WebP: gunakan libwebp, bukan libwebp_anim
          for (const { q } of staticSizes) {
             const options = [
                "-vcodec", "libwebp",
-               "-vf", "scale=512:512:force_original_aspect_ratio=decrease",
+               "-vf", "scale=512:512:force_original_aspect_ratio=decrease,format=rgba,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000",
                "-compression_level", "6",
                "-q:v", `${q}`,
                "-an",
@@ -63,7 +66,7 @@ const convertToWebp = async (input: string, frameRate: number, output: string, a
 
             const size = fs.statSync(output).size;
             console.log(`[static] WebP size q=${q}: ${size} bytes`);
-            if (size <= MAX_ASSET_SIZE) break;
+            if (size <= MAX_STATIC_ASSET_SIZE) break;
          }
       }
    });
@@ -87,18 +90,18 @@ const runFfmpeg = (input: string, frameRate: number, output: string, options: st
    });
 };
 
-const extractAudioToM4a = async (input: string, output: string): Promise<boolean> => {
+const extractAudioToOggOpus = async (input: string, output: string): Promise<boolean> => {
    return staticProcessingQueue.add(async (): Promise<boolean> => {
       for (const bitrate of SOUND_BITRATES) {
          const options = [
+            "-map", "0:a:0",
             "-vn",
-            "-c:a", "aac",
+            "-af", "aresample=async=1:first_pts=0,asetpts=PTS-STARTPTS",
+            "-c:a", "libopus",
             "-b:a", bitrate,
             "-ac", "1",
-            "-ar", "44100",
-            "-af", "aresample=async=1",
-            "-movflags", "+faststart",
-            "-f", "mp4",
+            "-ar", "48000",
+            "-f", "ogg",
             "-t", "00:00:30",
          ];
 
@@ -108,7 +111,9 @@ const extractAudioToM4a = async (input: string, output: string): Promise<boolean
             const msg = String(err?.message || "");
             if (
                msg.includes("does not contain any stream") ||
-               msg.includes("Output file does not contain any stream")
+               msg.includes("Output file does not contain any stream") ||
+               msg.includes("Stream map '0:a:0' matches no streams") ||
+               msg.includes("matches no streams")
             ) {
                try { if (fs.existsSync(output)) fs.unlinkSync(output); } catch (_) {}
                return false;
@@ -118,7 +123,7 @@ const extractAudioToM4a = async (input: string, output: string): Promise<boolean
 
          if (fs.existsSync(output)) {
             const size = fs.statSync(output).size;
-            console.log(`[sound] M4A AAC size b=${bitrate}: ${size} bytes`);
+            console.log(`[sound] Ogg Opus size b=${bitrate}: ${size} bytes`);
             if (size > 0 && size <= MAX_SOUND_SIZE) {
                return true;
             }
@@ -136,5 +141,5 @@ const extractAudioToM4a = async (input: string, output: string): Promise<boolean
 
 export {
    convertToWebp,
-   extractAudioToM4a,
+   extractAudioToOggOpus,
 }
