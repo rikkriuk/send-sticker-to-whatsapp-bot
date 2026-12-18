@@ -39,8 +39,11 @@ const handleWhatsappNsfwViolation = async (resolvedJid: string, phoneNumber: str
     }
     const warnings = result?.warnings ?? 1;
     const maxWarnings = result?.maxWarnings ?? NSFW_MAX_WARNINGS;
+    const remaining = Math.max(1, maxWarnings - warnings);
     await sock.sendMessage(resolvedJid, {
-      text: `⚠️ Stiker ditolak karena terdeteksi konten tidak pantas.\nPeringatan: ${warnings}/${maxWarnings} (akun akan diblokir di Telegram & WhatsApp jika mencapai ${maxWarnings} peringatan).`,
+      text: warnings <= 1
+        ? "Hayooo, kirim stiker apa 😏"
+        : `Hayooo, kirim stiker apa 😏\n\n${remaining}x lagi kirim stiker porno bakal diblokir 🚫`,
     });
     return;
   }
@@ -52,8 +55,11 @@ const handleWhatsappNsfwViolation = async (resolvedJid: string, phoneNumber: str
       text: `🚫 Nomor kamu telah diblokir karena mencapai ${nextCount}/${NSFW_MAX_WARNINGS} peringatan konten tidak pantas. Hubungi admin.`,
     });
   } else {
+    const remaining = Math.max(1, NSFW_MAX_WARNINGS - nextCount);
     await sock.sendMessage(resolvedJid, {
-      text: `⚠️ Stiker ditolak karena terdeteksi konten tidak pantas.\nPeringatan: ${nextCount}/${NSFW_MAX_WARNINGS} (nomor akan diblokir jika mencapai ${NSFW_MAX_WARNINGS} peringatan).`,
+      text: nextCount <= 1
+        ? "Hayooo, kirim stiker apa 😏"
+        : `Hayooo, kirim stiker apa 😏\n\n${remaining}x lagi kirim stiker porno bakal diblokir 🚫`,
     });
   }
 };

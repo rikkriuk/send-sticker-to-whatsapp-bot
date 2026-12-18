@@ -891,10 +891,13 @@ const handleNsfwViolation = async (ctx: Context, user: any) => {
       return;
    }
 
-   await ctx.reply(
-      t(ctx, "nsfwWarning", { warnings: result.warnings, max: result.maxWarnings }),
-      { parse_mode: "Markdown" }
-   );
+   if (result.warnings <= 1) {
+      await ctx.reply(t(ctx, "nsfwFirstWarning"));
+      return;
+   }
+
+   const remaining = Math.max(1, result.maxWarnings - result.warnings);
+   await ctx.reply(t(ctx, "nsfwWarning", { remaining }));
 };
 
 export const handleProfile = async (ctx: Context) => {
