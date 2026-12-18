@@ -6,7 +6,7 @@ import makeWASocket, {
 import { downloadContentFromMessage, proto } from "@whiskeysockets/baileys";
 import { addStickerMetadata, makeBackgroundTransparent } from "../helpers/stickerExif";
 import { checkBufferNsfw, checkVideoNsfw } from "../helpers/nsfwCheck";
-import { convertToWebp, extractAudioToOggOpus } from "../helpers/compress";
+import { convertToWebp, extractAudioToOggOpus, getWebpDurationSeconds } from "../helpers/compress";
 import { deleteFile } from "../helpers/fileHelper";
 import fs from "fs";
 import qrcode from "qrcode-terminal";
@@ -282,7 +282,8 @@ const connectToWhatsApp = async () => {
             }
 
             await convertToWebp(videoPath, 0, webpPath, true);
-            const hasSound = await extractAudioToOggOpus(videoPath, soundPath);
+            const webpDuration = await getWebpDurationSeconds(webpPath);
+            const hasSound = await extractAudioToOggOpus(videoPath, soundPath, webpDuration);
             const webpBuffer = await fs.promises.readFile(webpPath);
             const soundBuffer = hasSound && fs.existsSync(soundPath)
               ? await fs.promises.readFile(soundPath)

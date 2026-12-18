@@ -8,7 +8,7 @@ import { execFile } from "child_process";
 import path from "path";
 import { promisify } from "util";
 import { getUserQueue } from "../helpers/queque";
-import { convertToWebp, extractAudioToOggOpus } from "../helpers/compress";
+import { convertToWebp, extractAudioToOggOpus, getWebpDurationSeconds } from "../helpers/compress";
 import {
    checkFramesDirNsfw,
    checkImageNsfw,
@@ -275,7 +275,8 @@ export const downloadVideoFile = async (mediaData: MediaData, ctx: any) => {
       }
 
       await convertToWebp(videoPath, 0, webpPath, true);
-      const hasSound = await extractAudioToOggOpus(videoPath, soundPath);
+      const webpDuration = await getWebpDurationSeconds(webpPath);
+      const hasSound = await extractAudioToOggOpus(videoPath, soundPath, webpDuration);
 
       if (fileUniqueId) {
          fs.copyFileSync(webpPath, getCachePath(fileUniqueId));

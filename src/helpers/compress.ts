@@ -1,6 +1,8 @@
 import fs from "fs";
 import ffmpeg from "fluent-ffmpeg";
 import { animatedProcessingQueue, staticProcessingQueue } from "./queque";
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { Image: WebpImage } = require("node-webpmux");
 
 const MAX_STATIC_ASSET_SIZE = 900 * 1024;
 const MAX_ANIMATED_ASSET_SIZE = 470 * 1024; // batas aman stiker animasi Android (< 500 KB)
@@ -12,6 +14,11 @@ const animatedSizes = [
    { q: 35, fps: 12 },
    { q: 20, fps: 10 },
    { q: 10, fps: 8 },
+];
+
+const animatedTrimmedSizes = [
+   { q: 30, fps: 12 },
+   { q: 15, fps: 10 },
    { q: 5, fps: 6 },
 ];
 
@@ -33,6 +40,7 @@ const convertToWebp = async (input: string, frameRate: number, output: string, a
             else if (inputSize > 2 * 1024 * 1024) startIndex = 1;
          }
 
+         let fitted = false;
          for (const { q, fps } of animatedSizes.slice(startIndex)) {
             const options = [
                "-vcodec", "libwebp_anim",
@@ -42,14 +50,38 @@ const convertToWebp = async (input: string, frameRate: number, output: string, a
                "-compression_level", "6",
                "-q:v", `${q}`,
                "-an",
-               "-t", "00:00:10",
+               "-t", "00:00:30",
             ];
 
             await runFfmpeg(input, frameRate, output, options);
 
             const size = fs.statSync(output).size;
             console.log(`[animated] WebP size q=${q} fps=${fps}: ${size} bytes`);
-            if (size <= MAX_ANIMATED_ASSET_SIZE) break;
+            if (size <= MAX_ANIMATED_ASSET_SIZE) {
+               fitted = true;
+               break;
+            }
+         }
+
+         if (!fitted) {
+            for (const { q, fps } of animatedTrimmedSizes) {
+               const options = [
+                  "-vcodec", "libwebp_anim",
+                  "-vf", `scale=512:512:force_original_aspect_ratio=decrease,format=rgba,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000,fps=${fps}`,
+                  "-loop", "0",
+                  "-preset", "default",
+                  "-compression_level", "6",
+                  "-q:v", `${q}`,
+                  "-an",
+                  "-t", "00:00:10",
+               ];
+
+               await runFfmpeg(input, frameRate, output, options);
+
+               const size = fs.statSync(output).size;
+               console.log(`[animated-10s] WebP size q=${q} fps=${fps}: ${size} bytes`);
+               if (size <= MAX_ANIMATED_ASSET_SIZE) break;
+            }
          }
       } else {
          // Static WebP: gunakan libwebp, bukan libwebp_anim
@@ -90,7 +122,28 @@ const runFfmpeg = (input: string, frameRate: number, output: string, options: st
    });
 };
 
-const extractAudioToOggOpus = async (input: string, output: string): Promise<boolean> => {
+const getWebpDurationSeconds = async (webpPath: string): Promise<number | undefined> => {
+   try {
+      const img = new WebpImage();
+      await img.load(webpPath);
+      if (!img.frames || img.frames.length === 0) return undefined;
+      const totalMs = img.frames.reduce((sum: number, frame: any) => sum + (Number(frame?.delay) || 0), 0);
+      if (totalMs <= 0) return undefined;
+      const seconds = Math.min(30, totalMs / 1000);
+      console.log(`[animated] WebP duration: ${seconds.toFixed(2)}s (${img.frames.length} frames)`);
+      return seconds;
+   } catch (err) {
+      console.warn("[animated] Failed reading WebP duration:", err);
+      return undefined;
+   }
+};
+
+const extractAudioToOggOpus = async (
+   input: string,
+   output: string,
+   maxSeconds?: number
+): Promise<boolean> => {
+   const targetSeconds = maxSeconds && maxSeconds > 0 ? Math.min(30, maxSeconds) : 30;
    return staticProcessingQueue.add(async (): Promise<boolean> => {
       for (const bitrate of SOUND_BITRATES) {
          const options = [
@@ -102,7 +155,7 @@ const extractAudioToOggOpus = async (input: string, output: string): Promise<boo
             "-ac", "1",
             "-ar", "48000",
             "-f", "ogg",
-            "-t", "00:00:30",
+            "-t", targetSeconds.toFixed(3),
          ];
 
          try {
@@ -142,4 +195,5 @@ const extractAudioToOggOpus = async (input: string, output: string): Promise<boo
 export {
    convertToWebp,
    extractAudioToOggOpus,
+   getWebpDurationSeconds,
 }
