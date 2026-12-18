@@ -15,7 +15,12 @@ import { Boom } from "@hapi/boom";
 import { getUserByWhatsappNumber, getAIConfig, checkAndResetPremium, recordNsfwWarning } from "../services/userService";
 import { askAI } from "../services/aiService";
 import { getBusinessQris } from "../services/businessConfigService";
-import { NSFW_MAX_WARNINGS, STICKER_PACK_NAME } from "../constants/businessConfig";
+import {
+  MAX_VIDEO_STICKER_MB,
+  MAX_VIDEO_STICKER_SECONDS,
+  NSFW_MAX_WARNINGS,
+  STICKER_PACK_NAME,
+} from "../constants/businessConfig";
 
 let sock: ReturnType<typeof makeWASocket>;
 let reconnectTimeout: ReturnType<typeof setTimeout> | undefined;
@@ -257,6 +262,18 @@ const connectToWhatsApp = async () => {
           if (isWhatsappSenderBlocked(phoneNumber, stickerUser)) {
             await sock.sendMessage(resolvedJid, {
               text: "🚫 Akun kamu telah diblokir. Hubungi admin.",
+            });
+            continue;
+          }
+
+          const videoSeconds = Number(videoMsg.seconds || 0);
+          const videoBytes = Number(videoMsg.fileLength || 0);
+          if (
+            videoSeconds > MAX_VIDEO_STICKER_SECONDS ||
+            videoBytes > MAX_VIDEO_STICKER_MB * 1024 * 1024
+          ) {
+            await sock.sendMessage(resolvedJid, {
+              text: `⚠️ Video maksimal ${MAX_VIDEO_STICKER_SECONDS} detik dan ukuran ${MAX_VIDEO_STICKER_MB} MB.`,
             });
             continue;
           }

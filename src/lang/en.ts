@@ -160,6 +160,7 @@ const en = {
   nsfwWarning: "Heyyy, what sticker are you sending 😏\n\n{{remaining}}x more porn sticker(s) and you'll be blocked 🚫",
   nsfwAutoBlocked: "🚫 _Your account has been automatically blocked (Telegram & WhatsApp) after reaching {{warnings}}/{{max}} inappropriate content warnings. Contact admin._",
   downloadFailed: "_Failed to download the file._",
+  videoTooLongOrLarge: "⚠️ _Video must be at most {{seconds}} seconds and {{mb}} MB._",
   stickerDeliveryTitle: "🎁 *Sticker from Telegram*",
   sender: "👤 *Sender:*",
   nameLabel: "Name",

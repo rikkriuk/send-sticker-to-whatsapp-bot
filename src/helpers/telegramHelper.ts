@@ -63,6 +63,8 @@ import {
    PREMIUM_PRICE_LABEL,
    STICKER_PACK_NAME_MAX_LENGTH,
    NSFW_MAX_WARNINGS,
+   MAX_VIDEO_STICKER_SECONDS,
+   MAX_VIDEO_STICKER_MB,
 } from "../constants/businessConfig";
 import {
    Language,
@@ -714,14 +716,24 @@ export const handleStickerMessage = async (ctx: Context) => {
 
 export const handleVideoMessage = async (ctx: Context) => {
    const msg = ctx.message as {
-      video?: { file_id: string; file_unique_id: string; file_size?: number };
-      animation?: { file_id: string; file_unique_id: string; file_size?: number };
+      video?: { file_id: string; file_unique_id: string; file_size?: number; duration?: number };
+      animation?: { file_id: string; file_unique_id: string; file_size?: number; duration?: number };
    };
    const media = msg?.video ?? msg?.animation;
    if (!media?.file_id) return;
 
-   if (media.file_size && media.file_size > 20 * 1024 * 1024) {
-      ctx.reply(t(ctx, "downloadFailed"), { parse_mode: "Markdown" });
+   const maxBytes = MAX_VIDEO_STICKER_MB * 1024 * 1024;
+   if (
+      (media.duration && media.duration > MAX_VIDEO_STICKER_SECONDS) ||
+      (media.file_size && media.file_size > maxBytes)
+   ) {
+      ctx.reply(
+         t(ctx, "videoTooLongOrLarge", {
+            seconds: MAX_VIDEO_STICKER_SECONDS,
+            mb: MAX_VIDEO_STICKER_MB,
+         }),
+         { parse_mode: "Markdown" }
+      );
       return;
    }
 

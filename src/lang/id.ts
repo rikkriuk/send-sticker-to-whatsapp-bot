@@ -164,6 +164,7 @@ const id = {
   nsfwWarning: "Hayooo, kirim stiker apa 😏\n\n{{remaining}}x lagi kirim stiker porno bakal diblokir 🚫",
   nsfwAutoBlocked: "🚫 _Akun kamu telah diblokir otomatis (Telegram & WhatsApp) karena mencapai {{warnings}}/{{max}} peringatan konten tidak pantas. Hubungi admin._",
   downloadFailed: "_Gagal mengunduh file._",
+  videoTooLongOrLarge: "⚠️ _Video maksimal {{seconds}} detik dan ukuran {{mb}} MB._",
   stickerDeliveryTitle: "🎁 *Stiker dari Telegram*",
   sender: "👤 *Pengirim:*",
   nameLabel: "Nama",

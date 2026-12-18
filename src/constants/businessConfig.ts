@@ -27,4 +27,6 @@ export const STICKER_PACK_NAME_MAX_LENGTH = positiveIntegerFromEnv(
    30
 );
 export const NSFW_MAX_WARNINGS = positiveIntegerFromEnv("NSFW_MAX_WARNINGS", 5);
+export const MAX_VIDEO_STICKER_SECONDS = positiveIntegerFromEnv("MAX_VIDEO_STICKER_SECONDS", 30);
+export const MAX_VIDEO_STICKER_MB = positiveIntegerFromEnv("MAX_VIDEO_STICKER_MB", 20);
 export const STICKER_PACK_NAME = "Sticker";
