@@ -1,0 +1,39 @@
+name: Deploy send-sticker-bot
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-send-sticker-bot
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    timeout-minutes: 10
+    steps:
+      - name: Pull, check, build, and restart PM2
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd /root/send-sticker-to-whatsapp-bot
+
+          echo ">> Pulling latest main..."
+          git pull --ff-only origin main
+          git log -n 1 --oneline
+
+          echo ">> CI: TypeScript check..."
+          npx tsc --noEmit
+
+          echo ">> Building..."
+          npm run build
+
+          echo ">> Restarting PM2..."
+          pm2 restart send-sticker-bot --update-env
+          sleep 2
+
+          echo ">> PM2 status:"
+          pm2 status send-sticker-bot
