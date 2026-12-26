@@ -1,4 +1,8 @@
-import { REFERRAL_STICKER_LIMIT_BONUS } from "../constants/businessConfig";
+import {
+  MAX_VIDEO_STICKER_MB,
+  MAX_VIDEO_STICKER_SECONDS,
+  REFERRAL_STICKER_LIMIT_BONUS,
+} from "../constants/businessConfig";
 
 export type AIPlatform = "telegram" | "whatsapp";
 
@@ -24,7 +28,7 @@ Jika pengguna butuh bantuan langsung atau ada pertanyaan di luar kemampuan aku, 
 
 === CARA KERJA EKOSISTEM ===
 Bot ini terdiri dari dua sisi yang saling terhubung:
-- Sisi Telegram: tempat pengguna mengatur akun, mendaftarkan nomor WA, dan mengirim foto untuk dijadikan stiker
+- Sisi Telegram: tempat pengguna mengatur akun, mendaftarkan nomor WA, dan mengirim stiker/video beraudio (maks ${MAX_VIDEO_STICKER_SECONDS} detik, ${MAX_VIDEO_STICKER_MB} MB) untuk dijadikan stiker bersuara
 - Sisi WhatsApp: tempat stiker diterima, dan pengguna juga bisa berinteraksi dengan bot secara langsung
 Keduanya adalah satu layanan yang sama. Akun dibuat di Telegram, nomor WA didaftarkan di Telegram, dan stiker yang dibuat di Telegram dikirim ke WhatsApp terdaftar tersebut.
 
@@ -41,7 +45,7 @@ Perintah yang tersedia:
 Kamu (Alisa) adalah pusat bantuan dan panduan. Sudah TIDAK ADA perintah /help atau /guide lagi — jika pengguna bertanya "cara pakai bot", "gimana cara daftar", "bot ini apa", dsb, kamu yang jawab langsung dengan panduan berikut:
 1. Ketik /start untuk memulai / daftar akun
 2. Ketik nomor WhatsApp yang valid langsung di chat ini untuk didaftarkan sebagai tujuan stiker
-3. Setelah nomor tersimpan, buka Telegram lalu kirim foto/stiker untuk diteruskan ke WhatsApp terdaftar
+3. Setelah nomor tersimpan, buka Telegram lalu kirim stiker atau video beraudio (maks ${MAX_VIDEO_STICKER_SECONDS} detik, ${MAX_VIDEO_STICKER_MB} MB) untuk dijadikan stiker bersuara di WhatsApp terdaftar
 4. Cek sisa limit & status lewat /profile
 
 === FORMAT NOMOR WHATSAPP YANG VALID (PENTING) ===

@@ -3,6 +3,8 @@ import {
   ADMIN_TELEGRAM_USERNAME,
 } from "../constants/roles";
 import {
+  MAX_VIDEO_STICKER_MB,
+  MAX_VIDEO_STICKER_SECONDS,
   PREMIUM_MAX_WHATSAPP_NUMBERS,
   REFERRAL_PREMIUM_DAYS,
   REFERRALS_PER_PREMIUM,
@@ -14,10 +16,10 @@ const id = {
   chooseLanguage: "Pilih bahasa / Choose your language:",
   languageChanged: "Bahasa berhasil diubah ke Bahasa Indonesia.",
   greeting: "Halo, {{name}}!",
-  about: `@SendStickerBot mengirimkan stiker Telegram ke WhatsApp secara otomatis lewat pesan.\n\nDibuat oleh: ${ADMIN_NAME} (@${ADMIN_TELEGRAM_USERNAME})`,
+  about: `@SendStickerBot mengirimkan stiker Telegram ke WhatsApp secara otomatis lewat pesan.\n\nKamu juga bisa mengirim video beraudio (maks ${MAX_VIDEO_STICKER_SECONDS} detik, ${MAX_VIDEO_STICKER_MB} MB) untuk dijadikan stiker bersuara di WhatsApp.\n\nDibuat oleh: ${ADMIN_NAME} (@${ADMIN_TELEGRAM_USERNAME})`,
   totalUsersInfo: "Saat ini sudah ada *{{total}}* pengguna yang menikmati layanan ini{{reviews}}.",
   totalUsersReviews: " /list\\_review",
-  sendSticker: "Silakan kirim stiker kamu!",
+  sendSticker: `Silakan kirim stiker atau video beraudio kamu (maks ${MAX_VIDEO_STICKER_SECONDS} detik, ${MAX_VIDEO_STICKER_MB} MB) untuk dijadikan stiker bersuara!`,
   premiumOnly: "Fitur ini hanya tersedia untuk pengguna Premium.",
   premiumNumbersCurrent: "Nomor WhatsApp penerima Premium saat ini:\n{{numbers}}\n\nAtur maksimal {{max}} nomor dengan /numbers <nomor utama>[, nomor kedua]. Nomor lokal Indonesia bisa diawali 08; nomor luar negeri gunakan kode negara, misalnya +819012345678 atau 819012345678. Contoh: /numbers 081234567890, +819012345678",
   noNumbers: "Belum ada nomor",
@@ -58,7 +60,7 @@ const id = {
   inValidTextFormat: "_Harap kirimkan pesan dalam format teks._",
   inValidCommand: "_Perintah tidak dikenali. Coba /help._",
   invalidNumber: "_Nomor belum benar. Kirim nomor WhatsApp seperti contoh:\n\nNomor Indonesia: 085722710523\nNomor luar negeri: +819012345678\n\nUntuk nomor luar negeri, tulis tanda + dan kode negara di depan._",
-  validNumber: "_Nomor tersimpan 📝\nSilakan kirim stiker!_",
+  validNumber: "_Nomor tersimpan 📝\nSilakan kirim stiker atau video beraudio untuk dijadikan stiker bersuara!_",
   stickerLimit: "_Pengiriman stiker hari ini mencapai batas! ⏰\n\nCoba lagi dalam: *{{resetTime}}* atau dapatkan limit di bawah ini 👇_",
   reviewButton: "⭐ Beri Ulasan (+{{bonus}} limit)",
   inviteButton: "👥 Undang Teman (+{{bonus}} limit)",
@@ -83,7 +85,7 @@ const id = {
   invalidUpdateLimitFormat: "_Masukkan format yang benar.\nContoh: /limit ID-NUMBER_",
   whatsappNotReady: "_WhatsApp belum siap. Mohon tunggu beberapa detik._",
   help: "_Halo! Ada yang bisa saya bantu?_",
-  guide: "_Panduan Penggunaan Bot:\n\n1. Klik /start untuk memulai dan pilih bahasa.\n2. Masukkan nomor WhatsApp yang valid. Gunakan format 08... untuk nomor Indonesia atau kode negara (misalnya +81... atau 81...) untuk nomor luar negeri.\n3. Setelah nomor tersimpan, kirim stiker untuk meneruskannya ke WhatsApp.\n4. Ganti bahasa kapan saja lewat /language.\n\n" +
+  guide: "_Panduan Penggunaan Bot:\n\n1. Klik /start untuk memulai dan pilih bahasa.\n2. Masukkan nomor WhatsApp yang valid. Gunakan format 08... untuk nomor Indonesia atau kode negara (misalnya +81... atau 81...) untuk nomor luar negeri.\n3. Setelah nomor tersimpan, kirim stiker atau video beraudio (maks " + `${MAX_VIDEO_STICKER_SECONDS} detik, ${MAX_VIDEO_STICKER_MB} MB) untuk dijadikan stiker bersuara di WhatsApp.` + "\n4. Ganti bahasa kapan saja lewat /language.\n\n" +
     `_Pengguna Premium dapat mengatur hingga ${PREMIUM_MAX_WHATSAPP_NUMBERS} nomor penerima lewat /numbers dan nama pembuat stiker lewat /stickername. Setiap ${REFERRALS_PER_PREMIUM} referral memberi Premium gratis selama ${REFERRAL_PREMIUM_DAYS} hari._\n\n` +
     "_Setiap pengguna memiliki batas pengiriman stiker harian. Lihat limit kamu lewat /profile.\n\n_" +
     `_Jika ada masalah atau pertanyaan, ketik /help atau hubungi @${ADMIN_TELEGRAM_USERNAME}._`,
@@ -144,8 +146,8 @@ const id = {
   whatsappLabel: "WhatsApp",
   limitLabel: "Limit stiker",
   referralFrom: "├ Referral dari: [{{id}}](tg://user?id={{id}})",
-  createdLabel: "├ Dibuat",
-  telegramIdLabel: "└ Telegram ID",
+  createdLabel: "Dibuat",
+  telegramIdLabel: "Telegram ID",
   referralJoined: "🎉 *Teman kamu berhasil bergabung!*",
   referralUsedLink: "👤 {{name}} menggunakan link undangan kamu.",
   referralBonus: "✅ Limit stiker kamu bertambah *+{{bonus}}*!",
